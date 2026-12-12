@@ -1,0 +1,115 @@
+@import "./tokens.css";
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font-family: var(--font-sans);
+}
+
+.pill-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--pill-bg);
+  border: 1.5px solid var(--pill-border);
+  box-shadow: var(--pill-shadow);
+  color: var(--text-primary);
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  flex-shrink: 0;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.pill[data-phase="recording"] {
+  border-color: var(--brand-second);
+}
+
+.pill[data-phase="recording"] .status-dot {
+  background: var(--brand-second);
+  box-shadow: 0 0 0 4px rgba(141, 193, 36, 0.25);
+  animation: pulse 1s infinite ease-in-out;
+}
+
+.pill[data-phase="transcribing"] .status-dot,
+.pill[data-phase="refining"] .status-dot {
+  background: var(--brand-indigo);
+  box-shadow: 0 0 0 4px rgba(90, 72, 240, 0.22);
+  animation: pulse 0.75s infinite ease-in-out;
+}
+
+.pill[data-phase="injecting"] .status-dot {
+  background: var(--brand-primary);
+}
+
+.pill[data-phase="error"] {
+  border-color: var(--brand-error);
+}
+
+.pill[data-phase="error"] .status-dot {
+  background: var(--brand-error);
+}
+
+#wave-canvas {
+  width: 96px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.phase-label {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-badge {
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}

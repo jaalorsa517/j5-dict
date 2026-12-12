@@ -1,0 +1,75 @@
+[package]
+name = "j5-dict"
+version = "1.0.0"
+description = "j5-dict — Dictado IA en Red Local con Arquitectura Hexagonal"
+authors = ["jaalorsa517"]
+license = "MIT"
+repository = "https://github.com/jaalorsa517/j5-dict"
+homepage = "https://github.com/jaalorsa517/j5-dict"
+readme = "../README.md"
+keywords = ["dictation", "stt", "tauri", "ai", "voice"]
+edition = "2021"
+default-run = "j5-dict"
+
+[lib]
+# Sufijo _lib para evitar colisión de artefactos .lib con el binario en Windows MSVC (Cargo #8519)
+name = "j5_dict_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+async-trait = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+cpal = "0.15"
+hound = "3.5"
+earshot = "1.2"
+strsim = "0.11"
+regex = "1"
+chrono = { version = "0.4", features = ["serde"] }
+log = "0.4"
+env_logger = "0.11"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[target.'cfg(not(windows))'.dependencies]
+arboard = "3.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service"] }
+enigo = { version = "0.6", default-features = false, features = ["x11rb"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

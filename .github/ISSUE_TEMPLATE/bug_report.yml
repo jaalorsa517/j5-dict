@@ -1,0 +1,78 @@
+name: Reporte de Bug
+description: Reporta un error o comportamiento inesperado en j5-dict
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar un problema en **j5-dict**. Completa los siguientes campos para ayudarnos a reproducirlo y resolverlo más rápido.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del error
+      description: Explica de forma clara y concisa qué ocurrió.
+      placeholder: Al pulsar el atajo de dictado rápido...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      description: Pasos exactos para reproducir el comportamiento.
+      placeholder: |
+        1. Abrir j5-dict
+        2. Ir a Ajustes -> ...
+        3. Pulsar ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+      description: ¿Qué esperabas que sucediera?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de j5-dict
+      description: Puedes verla en Ajustes -> Acerca de j5-dict.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operativo
+      options:
+        - Windows 11 / 10 (x64)
+        - Linux (X11)
+        - Linux (Wayland)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: Servidor IA / STT utilizado
+      description: Ej. oMLX, Ollama, LM Studio, Whisper-server, OpenAI, Groq.
+      placeholder: oMLX (:8000/v1)
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o contexto adicional
+      description: Pega aquí cualquier mensaje de error o salida de consola relevante (sin incluir tu API Key).
+      render: shell
+    validations:
+      required: false

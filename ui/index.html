@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>j5-dict — Dictado por Voz con IA</title>
+    <link rel="stylesheet" href="./styles/settings.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-logo" src="./assets/logo-jaalorsa.svg" alt="j5-dict logo" />
+          <div>
+            <div class="brand-title">j5-dict</div>
+            <div class="brand-sub">Dictado por voz con IA</div>
+          </div>
+        </div>
+
+        <nav class="nav-tabs">
+          <button class="nav-btn active" data-tab="tab-connection">
+            Conexión & Ajustes
+          </button>
+          <button class="nav-btn" data-tab="tab-vocabulary">
+            Mis Palabras (Diccionario)
+          </button>
+          <button class="nav-btn" data-tab="tab-profiles">
+            Perfiles por App
+          </button>
+          <button class="nav-btn" data-tab="tab-history">
+            Historial & Aprendizaje
+          </button>
+          <button class="nav-btn" data-tab="tab-manual">
+            Manual de Uso
+          </button>
+          <button class="nav-btn" data-tab="tab-about">
+            Acerca de j5-dict
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div id="sidebar-indicator" class="recording-indicator" data-phase="idle">
+            <span class="rec-dot"></span>
+            <span id="sidebar-phase">Listo</span>
+          </div>
+          <button id="btn-toggle-dictation" class="btn btn-primary btn-sm full-width">
+            Iniciar Dictado
+          </button>
+          <button id="btn-exit-app" class="btn btn-danger btn-sm full-width" title="Cierra por completo j5-dict (también de la bandeja del sistema)">
+            Salir de j5-dict
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <section id="tab-connection" class="tab-panel active"></section>
+        <section id="tab-vocabulary" class="tab-panel"></section>
+        <section id="tab-profiles" class="tab-panel"></section>
+        <section id="tab-history" class="tab-panel"></section>
+        <section id="tab-manual" class="tab-panel"></section>
+        <section id="tab-about" class="tab-panel"></section>
+      </main>
+    </div>
+
+    <script type="module" src="./src/settings/main.ts"></script>
+  </body>
+</html>

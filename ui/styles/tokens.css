@@ -1,0 +1,82 @@
+:root {
+  color-scheme: light dark;
+
+  /* Paleta oficial del Brand del workspace */
+  --brand-primary: #008937;
+  --brand-primary-hover: #006f2c;
+  --brand-second: #8dc124;
+  --brand-third: #438c40;
+  --brand-mint: #dfeedc;
+  --brand-error: #a11616;
+  --brand-indigo: #5a48f0;
+  --brand-cyan: #39c6fb;
+  --brand-warn: #d97706;
+
+  /* Valores por defecto: Tema Claro del Brand */
+  --bg-app: #f9f9f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #dfeedc;
+  --bg-input: #f4f7f4;
+  --border-subtle: #d6e2d4;
+  --border-strong: #bfbfbf;
+  --text-primary: #252525;
+  --text-secondary: rgba(37, 37, 37, 0.8);
+  --text-muted: #7f7f7f;
+  --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.07);
+
+  /* Overlay Pill en modo claro */
+  --pill-bg: rgba(255, 255, 255, 0.96);
+  --pill-border: rgba(0, 137, 55, 0.45);
+  --pill-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+
+  --radius-sm: 6px;
+  --radius-md: 15px;
+  --radius-pill: 999px;
+  --font-sans: "Archivo", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", Roboto, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-app: #111613;
+    --bg-surface: #171e1a;
+    --bg-elevated: #202c24;
+    --bg-input: #0e1310;
+    --border-subtle: #25342a;
+    --border-strong: #354b3c;
+    --text-primary: #f9f9f9;
+    --text-secondary: rgba(249, 249, 249, 0.82);
+    --text-muted: #93a398;
+    --shadow-card: 0 6px 18px rgba(0, 0, 0, 0.35);
+
+    --pill-bg: rgba(20, 27, 22, 0.96);
+    --pill-border: rgba(141, 193, 36, 0.48);
+    --pill-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #111613;
+  --bg-surface: #171e1a;
+  --bg-elevated: #202c24;
+  --bg-input: #0e1310;
+  --border-subtle: #25342a;
+  --border-strong: #354b3c;
+  --text-primary: #f9f9f9;
+  --text-secondary: rgba(249, 249, 249, 0.82);
+  --text-muted: #93a398;
+  --shadow-card: 0 6px 18px rgba(0, 0, 0, 0.35);
+
+  --pill-bg: rgba(20, 27, 22, 0.96);
+  --pill-border: rgba(141, 193, 36, 0.48);
+  --pill-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}

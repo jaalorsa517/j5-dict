@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>j5-dict overlay</title>
+    <link rel="stylesheet" href="./styles/overlay.css" />
+  </head>
+  <body>
+    <div class="pill-wrap">
+      <div id="pill" class="pill" data-phase="idle">
+        <span class="status-dot"></span>
+        <canvas id="wave-canvas" width="96" height="24"></canvas>
+        <div class="meta">
+          <span id="phase-label" class="phase-label">j5-dict listo</span>
+          <span id="profile-badge" class="profile-badge">LAN oMLX</span>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./src/overlay.ts"></script>
+  </body>
+</html>

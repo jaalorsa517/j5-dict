@@ -1,0 +1,28 @@
+name: Solicitud de Funcionalidad
+description: Propón una nueva característica o mejora para j5-dict
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema o necesidad
+      description: ¿Qué problema resuelve esta mejora o qué flujo de trabajo facilita?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solución propuesta
+      description: Describe cómo te gustaría que funcionara.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Opcional: otras soluciones o enfoques que hayas considerado.
+    validations:
+      required: false

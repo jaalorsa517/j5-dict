@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Releases y Descargas
+    url: https://github.com/jaalorsa517/j5-dict/releases
+    about: Descarga la última versión compilada de j5-dict para Windows, Linux o macOS.

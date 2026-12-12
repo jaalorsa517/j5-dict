@@ -1,0 +1,48 @@
+{
+  "name": "j5-dict",
+  "private": true,
+  "version": "1.0.0",
+  "description": "j5-dict — Dictado con IA en Red Local (Rust + Tauri v2 + Vanilla TypeScript)",
+  "author": {
+    "name": "jaalorsa517",
+    "url": "https://github.com/jaalorsa517"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/jaalorsa517/j5-dict#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaalorsa517/j5-dict.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jaalorsa517/j5-dict/issues"
+  },
+  "keywords": [
+    "dictation",
+    "speech-to-text",
+    "stt",
+    "whisper",
+    "ai",
+    "tauri",
+    "rust",
+    "openai-api",
+    "voice",
+    "desktop"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:win": "./scripts/build-win.sh",
+    "build:linux": "./scripts/build-linux.sh",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.3.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

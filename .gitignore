@@ -1,0 +1,16 @@
+# Rust / Tauri
+/src-tauri/target/
+/src-tauri/gen/
+
+# Frontend & releases build
+/node_modules/
+/dist/
+/releases/
+
+# Local data & OS files
+.DS_Store
+*.db
+*.db-journal
+*.db-wal
+*.log
+.env
