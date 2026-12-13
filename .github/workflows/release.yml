@@ -86,7 +86,7 @@ jobs:
 
             Descarga el archivo correspondiente a tu sistema operativo en la sección **Assets** más abajo:
 
-            - **Windows (x64):** `.msi` o `-setup.exe` (doble clic para instalar)
+            - **Windows (x64):** `.msi`, `-setup.exe` (instalador) o `-portable.zip` (portátil, sin instalación)
             - **macOS:** `.dmg` (`aarch64` para Apple Silicon M1/M2/M3/M4 o `x64` para Intel)
             - **Linux (x86_64):** `.AppImage` (universal), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE)
 
@@ -105,3 +105,33 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Package and upload Windows Portable ZIP
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          $portableDir = "portable-win"
+          $zipName = "j5-dict_${version}_x64-portable.zip"
+
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          Copy-Item "src-tauri/target/release/j5-dict.exe" "$portableDir/j5-dict.exe"
+          New-Item -ItemType File -Force -Path "$portableDir/portable.flag" | Out-Null
+          $readmeLines = @(
+            "j5-dict v$version — Versión Portátil (Windows x64)",
+            "===================================================",
+            "",
+            "1. Descomprime esta carpeta en cualquier ubicación con permisos de escritura.",
+            "2. Ejecuta j5-dict.exe (no requiere instalación ni permisos de administrador).",
+            "3. Mientras exista el archivo 'portable.flag' junto a j5-dict.exe, tu configuración,",
+            "   diccionario personal e historial se guardarán dentro de la subcarpeta 'data/'.",
+            "",
+            "Soporte y actualizaciones: https://github.com/jaalorsa517/j5-dict/releases"
+          )
+          Set-Content -Path "$portableDir/LEEME.txt" -Value ($readmeLines -join "`r`n") -Encoding UTF8
+
+          Compress-Archive -Path "$portableDir/*" -DestinationPath $zipName -Force
+          gh release upload "$tag" "$zipName" --clobber

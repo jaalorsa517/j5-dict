@@ -22,7 +22,7 @@ Funciona con **cualquier proveedor de IA compatible con la API estándar de Open
 
 | Sistema operativo | Soporte | Archivos disponibles |
 |-------------------|---------|----------------------|
-| **Windows** (x64) | ✅ | Instalador `.msi` o `-setup.exe` |
+| **Windows** (x64) | ✅ | Instalador `.msi`, `-setup.exe` y portátil `-portable.zip` |
 | **macOS** (Apple Silicon & Intel) | ✅ | Imagen de disco `.dmg` |
 | **Linux** (x86_64) | ✅ | `.AppImage`, `.deb` y `.rpm` |
 
@@ -32,7 +32,9 @@ Funciona con **cualquier proveedor de IA compatible con la API estándar de Open
 
 1. Ve a la página de **[Releases de j5-dict](https://github.com/jaalorsa517/j5-dict/releases)**.
 2. En la versión más reciente, abre la sección **Assets** y descarga el archivo para tu sistema:
-   - **Windows:** descarga `.msi` o `-setup.exe` y haz doble clic para instalar.
+   - **Windows:**
+     - **Instalador:** descarga `.msi` o `-setup.exe` y haz doble clic para instalar.
+     - **Versión portátil (sin instalación):** descarga `j5-dict_*_x64-portable.zip`, descomprímelo en cualquier carpeta y ejecuta `j5-dict.exe`. No requiere permisos de administrador y guarda tu configuración, diccionario e historial en una carpeta `data/` junto al ejecutable (mientras mantengas el archivo `portable.flag`).
    - **macOS:** descarga el `.dmg` correspondiente a tu Mac (`aarch64` para chips Apple M1/M2/M3/M4, o `x64` para Intel), ábrelo y arrastra **j5-dict** a *Aplicaciones*.
    - **Linux:** descarga `.AppImage` (funciona en la mayoría de distribuciones), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE).
 

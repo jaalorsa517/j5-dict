@@ -3,6 +3,7 @@ pub mod domain;
 pub mod infrastructure;
 pub mod presentation;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
@@ -38,10 +39,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
 
-            let data_dir = app
-                .path()
-                .app_data_dir()
-                .unwrap_or_else(|_| std::env::temp_dir().join("j5-dict"));
+            let data_dir = resolve_data_dir(app);
             let db_path = data_dir.join("j5-dict.db");
 
             // Composition Root (Inyección de Adaptadores en Casos de Uso Hexagonales)
@@ -156,4 +154,48 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+fn resolve_portable_data_dir(exe_dir: &Path) -> Option<PathBuf> {
+    if !exe_dir.join("portable.flag").is_file() {
+        return None;
+    }
+    let portable_data = exe_dir.join("data");
+    std::fs::create_dir_all(&portable_data).ok()?;
+    Some(portable_data)
+}
+
+fn resolve_data_dir(app: &tauri::App) -> PathBuf {
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        if let Some(portable_dir) = resolve_portable_data_dir(&exe_dir) {
+            log::info!(
+                "[j5-dict] Modo portátil activo. Datos locales en: {}",
+                portable_dir.display()
+            );
+            return portable_dir;
+        }
+    }
+
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("j5-dict"))
+}
+
+#[cfg(test)]
+mod portable_tests {
+    use super::resolve_portable_data_dir;
+
+    #[test]
+    fn portable_mode_uses_local_data_dir_only_when_flag_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(resolve_portable_data_dir(dir.path()).is_none());
+
+        std::fs::write(dir.path().join("portable.flag"), b"").unwrap();
+        let resolved = resolve_portable_data_dir(dir.path()).expect("portable data dir");
+        assert_eq!(resolved, dir.path().join("data"));
+        assert!(resolved.is_dir());
+    }
 }
