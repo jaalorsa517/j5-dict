@@ -53,9 +53,34 @@ async function bootstrap(): Promise<void> {
     "sidebar-indicator"
   ) as HTMLElement;
   const sidebarPhase = document.getElementById("sidebar-phase") as HTMLElement;
+  const globalErrorBanner = document.getElementById(
+    "global-error-banner"
+  ) as HTMLElement;
+  const globalErrorMessage = document.getElementById(
+    "global-error-message"
+  ) as HTMLElement;
+  const dismissErrorBtn = document.getElementById(
+    "btn-dismiss-error"
+  ) as HTMLButtonElement;
   const toggleBtn = document.getElementById(
     "btn-toggle-dictation"
   ) as HTMLButtonElement;
+
+  function applyPhaseToUi(phase: DictationPhase, message: string): void {
+    sidebarIndicator.dataset.phase = phase;
+    updateDictationButton(toggleBtn, phase);
+
+    if (phase === "error") {
+      sidebarPhase.textContent = "Error — ver aviso";
+      sidebarIndicator.title = message;
+      globalErrorMessage.textContent = message;
+      globalErrorBanner.hidden = false;
+    } else {
+      sidebarPhase.textContent = message;
+      sidebarIndicator.title = message;
+      globalErrorBanner.hidden = true;
+    }
+  }
 
   const navButtons = document.querySelectorAll<HTMLButtonElement>(".nav-btn");
   const panels = document.querySelectorAll<HTMLElement>(".tab-panel");
@@ -83,13 +108,24 @@ async function bootstrap(): Promise<void> {
     await mountVocabularyTab(vocabPanel);
   });
   mountManualTab(manualPanel);
-  await mountAboutTab(aboutPanel);
+  const aboutNavBtn = document.querySelector<HTMLButtonElement>(
+    '.nav-btn[data-tab="tab-about"]'
+  );
+  const aboutCtrl = await mountAboutTab(aboutPanel, (update) => {
+    if (aboutNavBtn && !aboutNavBtn.querySelector(".nav-update-badge")) {
+      const badge = document.createElement("span");
+      badge.className = "nav-update-badge";
+      badge.textContent = update.latest_version
+        ? `v${update.latest_version}`
+        : "Nueva";
+      aboutNavBtn.appendChild(badge);
+    }
+  });
+  void aboutCtrl.checkSilently();
 
   try {
     const snap = await j5Bridge.getDictationSnapshot();
-    sidebarIndicator.dataset.phase = snap.phase;
-    sidebarPhase.textContent = snap.message;
-    updateDictationButton(toggleBtn, snap.phase);
+    applyPhaseToUi(snap.phase, snap.message);
     applyThemePreference(snap.theme);
   } catch {
     // Fallback con estado por defecto si la ventana arranca antes del snapshot
@@ -104,13 +140,17 @@ async function bootstrap(): Promise<void> {
     // Ignorar si no existe pestaña pendiente
   }
 
+  dismissErrorBtn.addEventListener("click", () => {
+    globalErrorBanner.hidden = true;
+    applyPhaseToUi("idle", "j5-dict listo");
+    void j5Bridge.clearError();
+  });
+
   toggleBtn.addEventListener("click", async () => {
     try {
       await j5Bridge.toggleDictation(null);
     } catch (err) {
-      sidebarIndicator.dataset.phase = "error";
-      sidebarPhase.textContent = `Error: ${String(err)}`;
-      updateDictationButton(toggleBtn, "error");
+      applyPhaseToUi("error", String(err));
     }
   });
 
@@ -120,9 +160,7 @@ async function bootstrap(): Promise<void> {
 
   await j5Bridge.onDictationEvent((evt) => {
     if (evt.kind === "phase_changed") {
-      sidebarIndicator.dataset.phase = evt.phase;
-      sidebarPhase.textContent = evt.message;
-      updateDictationButton(toggleBtn, evt.phase);
+      applyPhaseToUi(evt.phase, evt.message);
     } else if (evt.kind === "dictation_completed") {
       void historyCtrl.refresh();
     } else if (evt.kind === "theme_changed") {

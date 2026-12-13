@@ -6,6 +6,39 @@ import {
 } from "../bridge";
 import { applyThemePreference } from "../theme";
 
+function formatCapturedShortcut(evt: KeyboardEvent): string | null {
+  const ignoredKeys = new Set([
+    "Control",
+    "Alt",
+    "Shift",
+    "Meta",
+    "AltGraph",
+    "CapsLock",
+    "Tab",
+  ]);
+  if (ignoredKeys.has(evt.key)) return null;
+
+  const parts: string[] = [];
+  if (evt.ctrlKey) parts.push("Ctrl");
+  if (evt.altKey) parts.push("Alt");
+  if (evt.shiftKey) parts.push("Shift");
+  if (evt.metaKey) parts.push("Super");
+
+  if (parts.length === 0) return null;
+
+  let mainKey = evt.key;
+  if (evt.code === "Space" || mainKey === " ") {
+    mainKey = "Space";
+  } else if (mainKey.length === 1) {
+    mainKey = mainKey.toUpperCase();
+  } else if (mainKey.startsWith("Arrow")) {
+    mainKey = mainKey.replace("Arrow", "");
+  }
+
+  parts.push(mainKey);
+  return parts.join("+");
+}
+
 function renderDiagnosticsHtml(diag: EnvironmentDiagnostics): string {
   const { platform, shortcuts } = diag;
   const toolsList = Object.entries(platform.tools)
@@ -54,13 +87,6 @@ function renderDiagnosticsHtml(diag: EnvironmentDiagnostics): string {
       </div>
       ${shortcutsHtml}
     </div>
-    ${
-      platform.os === "linux" && platform.session_type === "Wayland"
-        ? `<div class="status-banner">
-             <strong>Consejo para Linux Wayland:</strong> Si tu escritorio bloquea los atajos globales, crea un atajo personalizado en los ajustes de tu sistema apuntando al comando <code class="mono">j5-dict --toggle</code> (1ª pulsación graba, 2ª transcribe y pega).
-           </div>`
-        : ""
-    }
   `;
 }
 
@@ -76,22 +102,20 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
   }
 
   container.innerHTML = `
-    <div class="section-header">
-      <h1>Conexión & Ajustes</h1>
-      <p>Conecta j5-dict a cualquier servidor compatible con la API estándar de OpenAI (en la nube o en tu propia red/equipo) y configura tus preferencias.</p>
-    </div>
-
-    <div class="card">
-      <h2>Estado del Equipo & Indicador Flotante</h2>
-      <div id="env-diagnostics">Comprobando estado del equipo...</div>
-      <div class="actions-row" style="margin-top: 12px">
-        <button id="btn-refresh-diag" class="btn btn-sm">Volver a comprobar</button>
-        <button id="btn-preview-pill" class="btn btn-sm">Probar indicador flotante</button>
+    <div class="sticky-settings-header">
+      <div class="section-header" style="margin-bottom: 0">
+        <h1>Conexión & Ajustes</h1>
+        <p>Configura tu servidor de IA, apariencia y dictado. El botón guarda todos los ajustes de esta vista.</p>
+      </div>
+      <div class="sticky-settings-actions">
+        <span id="dirty-badge" class="badge badge-warn" hidden>Cambios sin guardar</span>
+        <span id="save-feedback" class="live-status"></span>
+        <button id="btn-save-settings" class="btn btn-primary" type="button">Guardar cambios</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>Servidor de IA (API estándar OpenAI)</h2>
+      <h2>1. Servidor de IA (API estándar OpenAI)</h2>
       <div class="field">
         <label for="cfg-base-url">URL Base de la API (compatible con OpenAI)</label>
         <input id="cfg-base-url" type="text" class="mono" placeholder="https://api.openai.com/v1 o http://localhost:8000/v1" />
@@ -118,14 +142,14 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
       <datalist id="omlx-models-list"></datalist>
 
       <div class="actions-row">
-        <button id="btn-probe-lan" class="btn">Probar conexión y listar modelos</button>
-        <button id="btn-clear-key" class="btn btn-danger btn-sm">Borrar API Key guardada</button>
+        <button id="btn-probe-lan" class="btn" type="button">Probar conexión y listar modelos</button>
+        <button id="btn-clear-key" class="btn btn-danger btn-sm" type="button">Borrar API Key guardada</button>
       </div>
       <div id="probe-banner" class="status-banner" hidden></div>
     </div>
 
     <div class="card">
-      <h2>Apariencia, Dictado, Idioma y Audio</h2>
+      <h2>2. Dictado, Apariencia y Audio</h2>
       <div class="grid-2">
         <div class="field">
           <label for="cfg-theme">Tema visual</label>
@@ -153,19 +177,37 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
             <option value="ai_polished">Pulido con IA (limpia muletillas y mejora redacción)</option>
           </select>
         </div>
-        <div class="field">
-          <label for="cfg-hotkey-fast">Atajo Global de Dictado</label>
-          <input id="cfg-hotkey-fast" type="text" class="mono" placeholder="Ctrl+Alt+Space" />
+
+        <div id="hotkey-native-wrap" class="field">
+          <label for="cfg-hotkey-fast">Atajo Global de Dictado (registrado por j5-dict)</label>
+          <div class="hotkey-input-row">
+            <input id="cfg-hotkey-fast" type="text" class="mono" placeholder="Alt+Shift+D" />
+            <button id="btn-capture-hotkey" class="btn btn-sm" type="button">Grabar</button>
+          </div>
+          <span class="field-hint">
+            j5-dict registra este atajo en tu sistema automáticamente. Déjalo vacío si prefieres gestionarlo desde los ajustes del SO.
+          </span>
+        </div>
+
+        <div id="hotkey-wayland-wrap" class="field" hidden>
+          <label>Atajo Global en Linux Wayland</label>
+          <div class="wayland-shortcut-box">
+            <span>En Wayland, por seguridad del escritorio, el atajo global se configura en los ajustes de tu sistema apuntando a:</span>
+            <div class="wayland-cmd-row">
+              <code class="mono">j5-dict --toggle</code>
+              <button id="btn-copy-wayland-cmd" class="btn btn-sm" type="button">Copiar comando</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <details style="margin: 2px 0 12px 0">
+      <details id="hotkey-secondary-wrap" style="margin: 2px 0 12px 0">
         <summary style="cursor: pointer; font-size: 12px; color: var(--text-muted)">
           Atajo secundario opcional (solo si deseas un segundo atajo para forzar Pulido IA)
         </summary>
         <div class="field" style="margin-top: 8px">
           <label for="cfg-hotkey-ai">Atajo Secundario Pulido IA (dejar vacío para usar un único dictado)</label>
-          <input id="cfg-hotkey-ai" type="text" class="mono" placeholder="Opcional, ej. Ctrl+Alt+Shift+Space" />
+          <input id="cfg-hotkey-ai" type="text" class="mono" placeholder="Opcional, ej. Ctrl+Alt+D" />
         </div>
       </details>
 
@@ -174,25 +216,36 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
         <span>Modo <strong>Push-to-Talk</strong> (mantener presionado para hablar; desactívalo para modo <strong>Toggle</strong>: 1 toque inicia, 2º toque transcribe)</span>
       </label>
 
-      <div class="field">
-        <label>Micrófonos detectados por el SO</label>
-        <input type="text" readonly value="${microphones.length > 0 ? microphones.join(" | ") : "Predeterminado del sistema"}" />
-      </div>
+      <details style="margin-top: 10px">
+        <summary style="cursor: pointer; font-size: 12px; color: var(--text-muted)">
+          Ajustes avanzados de audio y reconocimiento
+        </summary>
+        <div style="margin-top: 12px">
+          <div class="field">
+            <label>Micrófonos detectados por el SO</label>
+            <input type="text" readonly value="${microphones.length > 0 ? microphones.join(" | ") : "Predeterminado del sistema"}" />
+          </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="cfg-vad">Sensibilidad de corte de silencio VAD (0.05 - 0.95)</label>
-          <input id="cfg-vad" type="number" step="0.05" min="0.05" max="0.95" />
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfg-vad">Sensibilidad de corte de silencio VAD (0.05 - 0.95)</label>
+              <input id="cfg-vad" type="number" step="0.05" min="0.05" max="0.95" />
+            </div>
+            <div class="field">
+              <label for="cfg-fuzzy">Tolerancia fonética difusa (0.05 estricto - 0.40 amplio)</label>
+              <input id="cfg-fuzzy" type="number" step="0.02" min="0.05" max="0.45" />
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <label for="cfg-fuzzy">Tolerancia fonética difusa (0.05 estricto - 0.40 amplio)</label>
-          <input id="cfg-fuzzy" type="number" step="0.02" min="0.05" max="0.45" />
-        </div>
-      </div>
+      </details>
+    </div>
 
-      <div class="actions-row">
-        <button id="btn-save-settings" class="btn btn-primary">Guardar Configuración</button>
-        <span id="save-feedback" class="live-status"></span>
+    <div class="card">
+      <h2>3. Estado del Equipo & Indicador Flotante</h2>
+      <div id="env-diagnostics">Comprobando estado del equipo...</div>
+      <div class="actions-row" style="margin-top: 12px">
+        <button id="btn-refresh-diag" class="btn btn-sm" type="button">Volver a comprobar</button>
+        <button id="btn-preview-pill" class="btn btn-sm" type="button">Probar indicador flotante</button>
       </div>
     </div>
   `;
@@ -208,17 +261,47 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
   const defaultModeSelect = container.querySelector("#cfg-default-mode") as HTMLSelectElement;
   const hkFastInput = container.querySelector("#cfg-hotkey-fast") as HTMLInputElement;
   const hkAiInput = container.querySelector("#cfg-hotkey-ai") as HTMLInputElement;
+  const hkNativeWrap = container.querySelector("#hotkey-native-wrap") as HTMLDivElement;
+  const hkWaylandWrap = container.querySelector("#hotkey-wayland-wrap") as HTMLDivElement;
+  const hkSecondaryWrap = container.querySelector("#hotkey-secondary-wrap") as HTMLDetailsElement;
+  const captureHotkeyBtn = container.querySelector("#btn-capture-hotkey") as HTMLButtonElement;
+  const copyWaylandBtn = container.querySelector("#btn-copy-wayland-cmd") as HTMLButtonElement;
   const pttInput = container.querySelector("#cfg-ptt") as HTMLInputElement;
   const langSelect = container.querySelector("#cfg-lang") as HTMLSelectElement;
   const vadInput = container.querySelector("#cfg-vad") as HTMLInputElement;
   const fuzzyInput = container.querySelector("#cfg-fuzzy") as HTMLInputElement;
   const probeBanner = container.querySelector("#probe-banner") as HTMLDivElement;
   const saveFeedback = container.querySelector("#save-feedback") as HTMLSpanElement;
+  const dirtyBadge = container.querySelector("#dirty-badge") as HTMLSpanElement;
+
+  let isCapturingHotkey = false;
+
+  function setDirty(dirty: boolean): void {
+    dirtyBadge.hidden = !dirty;
+    if (dirty) {
+      saveFeedback.textContent = "";
+    }
+  }
+
+  function stopHotkeyCapture(): void {
+    isCapturingHotkey = false;
+    hkFastInput.classList.remove("hotkey-recording");
+    captureHotkeyBtn.textContent = "Grabar";
+  }
+
+  function applyPlatformShortcutUi(diag: EnvironmentDiagnostics): void {
+    const isWayland =
+      diag.platform.os === "linux" && diag.platform.session_type === "Wayland";
+    hkNativeWrap.hidden = isWayland;
+    hkWaylandWrap.hidden = !isWayland;
+    hkSecondaryWrap.hidden = isWayland;
+  }
 
   async function refreshDiagnostics(): Promise<void> {
     try {
       const diag = await j5Bridge.getEnvironmentDiagnostics();
       diagEl.innerHTML = renderDiagnosticsHtml(diag);
+      applyPlatformShortcutUi(diag);
     } catch (err) {
       diagEl.textContent = `No se pudo leer diagnóstico: ${String(err)}`;
     }
@@ -238,6 +321,7 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
     fuzzyInput.value = s.fuzzy_threshold.toFixed(2);
     keyInput.value = "";
     applyThemePreference(s.theme);
+    setDirty(false);
 
     if (s.has_api_key) {
       keyBadge.className = "badge badge-ok";
@@ -267,6 +351,71 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
 
   hydrate(currentSettings);
   await refreshDiagnostics();
+
+  const watchedInputs: HTMLElement[] = [
+    urlInput,
+    keyInput,
+    sttInput,
+    llmInput,
+    themeSelect,
+    langSelect,
+    defaultModeSelect,
+    hkFastInput,
+    hkAiInput,
+    pttInput,
+    vadInput,
+    fuzzyInput,
+  ];
+  watchedInputs.forEach((el) => {
+    el.addEventListener("input", () => setDirty(true));
+    el.addEventListener("change", () => setDirty(true));
+  });
+
+  captureHotkeyBtn.addEventListener("click", () => {
+    if (isCapturingHotkey) {
+      stopHotkeyCapture();
+      return;
+    }
+    isCapturingHotkey = true;
+    hkFastInput.classList.add("hotkey-recording");
+    captureHotkeyBtn.textContent = "Pulsa teclas...";
+    hkFastInput.focus();
+  });
+
+  hkFastInput.addEventListener("keydown", (evt) => {
+    if (!isCapturingHotkey) return;
+    evt.preventDefault();
+    evt.stopPropagation();
+
+    if (evt.key === "Escape") {
+      stopHotkeyCapture();
+      return;
+    }
+    const combo = formatCapturedShortcut(evt);
+    if (combo) {
+      hkFastInput.value = combo;
+      setDirty(true);
+      stopHotkeyCapture();
+    }
+  });
+
+  hkFastInput.addEventListener("blur", () => {
+    if (isCapturingHotkey) {
+      stopHotkeyCapture();
+    }
+  });
+
+  copyWaylandBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText("j5-dict --toggle");
+      copyWaylandBtn.textContent = "¡Copiado!";
+      setTimeout(() => {
+        copyWaylandBtn.textContent = "Copiar comando";
+      }, 1600);
+    } catch {
+      copyWaylandBtn.textContent = "j5-dict --toggle";
+    }
+  });
 
   themeSelect.addEventListener("change", () => {
     applyThemePreference(themeSelect.value as ThemePreference);
@@ -308,7 +457,7 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
       currentSettings = await j5Bridge.saveSettings(readDraft(), newKey, false);
       hydrate(currentSettings);
       await refreshDiagnostics();
-      saveFeedback.textContent = "Configuración guardada correctamente.";
+      saveFeedback.textContent = "Guardado ✓";
     } catch (err) {
       saveFeedback.textContent = `Error: ${String(err)}`;
     }
@@ -318,7 +467,7 @@ export async function mountConnectionTab(container: HTMLElement): Promise<void> 
     try {
       currentSettings = await j5Bridge.saveSettings(readDraft(), null, true);
       hydrate(currentSettings);
-      saveFeedback.textContent = "API Key eliminada de la bóveda del SO.";
+      saveFeedback.textContent = "API Key eliminada.";
     } catch (err) {
       saveFeedback.textContent = `Error: ${String(err)}`;
     }

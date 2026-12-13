@@ -66,6 +66,14 @@ export interface ServerHealthReport {
   message: string;
 }
 
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string | null;
+  update_available: boolean;
+  release_url: string;
+  message: string;
+}
+
 export interface VocabularyTerm {
   id: number;
   canonical: string;
@@ -189,12 +197,15 @@ export const j5Bridge = {
   getEnvironmentDiagnostics: () =>
     invoke<EnvironmentDiagnostics>("get_environment_diagnostics"),
   previewOverlay: () => invoke<void>("preview_overlay"),
+  clearError: () => invoke<void>("clear_error"),
   toggleDictation: (mode: DictationMode | null = null) =>
     invoke<DictationRecord | null>("toggle_dictation", { mode }),
   cancelDictation: () => invoke<void>("cancel_dictation"),
   getAppVersion: () => invoke<string>("get_app_version"),
+  checkForUpdates: () => invoke<UpdateCheckResult>("check_for_updates"),
   takePendingTab: () => invoke<string | null>("take_pending_tab"),
   exitApp: () => invoke<void>("exit_app"),
+  openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
 
   onDictationEvent: (
     handler: (evt: DictationUiEvent) => void

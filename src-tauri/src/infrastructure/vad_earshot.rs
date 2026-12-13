@@ -79,7 +79,7 @@ impl VoiceActivityPort for EarshotVadAdapter {
         let mut hangover_left = 0usize;
         let mut any_speech = false;
 
-        for frame in samples_16k.chunks_exact(EARSHOT_FRAME_LEN) {
+        for frame in samples_16k.as_chunks::<EARSHOT_FRAME_LEN>().0 {
             for (dst, &src) in clamped_frame.iter_mut().zip(frame.iter()) {
                 *dst = if src.is_finite() {
                     src.clamp(-1.0, 1.0)

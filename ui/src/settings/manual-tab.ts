@@ -25,7 +25,7 @@ export function mountManualTab(container: HTMLElement): void {
         </div>
         <div class="manual-step">
           <h3>Paso 2 · Activa el dictado</h3>
-          <p>Pulsa tu atajo global (<span class="kbd-chip">Ctrl+Alt+Space</span> en Linux X11, <span class="kbd-chip">Alt+Space</span> en Windows, o <span class="kbd-chip">j5-dict --toggle</span> en Wayland) o usa el icono en la bandeja del sistema.</p>
+          <p>Pulsa tu atajo global (<span class="kbd-chip">Alt+Shift+D</span> en Windows/Linux X11, <span class="kbd-chip">Option+Shift+D</span> en macOS, o <span class="kbd-chip">j5-dict --toggle</span> en Wayland) o usa el icono en la bandeja del sistema.</p>
         </div>
         <div class="manual-step">
           <h3>Paso 3 · Habla y suelta</h3>
@@ -40,6 +40,7 @@ export function mountManualTab(container: HTMLElement): void {
         <li><strong>Icono normal:</strong> Listo y esperando tu atajo.</li>
         <li><strong>Punto rojo:</strong> Micrófono abierto — grabando tu voz.</li>
         <li><strong>Punto índigo:</strong> Enviando audio a tu servidor de IA y preparando el texto.</li>
+        <li><strong>Punto naranja (<code>!</code>):</strong> Ocurrió un error — haz clic en el icono para abrir la ventana y revisar el detalle.</li>
       </ul>
     </div>
 

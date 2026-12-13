@@ -566,7 +566,10 @@ pub fn configure_overlay_window(window: &tauri::WebviewWindow) {
     let _ = window.set_focusable(false);
     let _ = window.set_always_on_top(true);
     let _ = window.set_visible_on_all_workspaces(true);
-    let _ = window.set_ignore_cursor_events(true);
+    // Nota: NO llamar `set_ignore_cursor_events(true)` en Linux/GTK con tao 0.38:
+    // tao hace `window.window().unwrap()` en el event loop GTK y entra en panic si el
+    // GdkWindow aún no está realizado (ventana oculta o Wayland), cerrando el canal de
+    // eventos de ventanas para toda la app.
 }
 
 pub fn install_right_alt_ptt_hook<F>(_on_event: F)

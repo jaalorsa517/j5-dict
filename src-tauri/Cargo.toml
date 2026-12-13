@@ -5,7 +5,6 @@ description = "j5-dict — Dictado IA en Red Local con Arquitectura Hexagonal"
 authors = ["jaalorsa517"]
 license = "MIT"
 repository = "https://github.com/jaalorsa517/j5-dict"
-homepage = "https://github.com/jaalorsa517/j5-dict"
 readme = "../README.md"
 keywords = ["dictation", "stt", "tauri", "ai", "voice"]
 edition = "2021"

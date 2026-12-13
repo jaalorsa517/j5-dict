@@ -107,7 +107,7 @@ fn register_single_shortcut(
             label: label.into(),
             shortcut: trimmed.into(),
             registered: false,
-            detail: "RightAlt puro solo aplica en Windows; usa Ctrl+Alt+Space o atajo del escritorio en Linux".into(),
+            detail: "RightAlt puro solo aplica en Windows; usa Alt+Shift+D o atajo del escritorio en Linux".into(),
         };
     }
 

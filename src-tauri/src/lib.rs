@@ -129,23 +129,31 @@ pub fn run() {
             presentation::commands::get_dictation_snapshot,
             presentation::commands::get_environment_diagnostics,
             presentation::commands::preview_overlay,
+            presentation::commands::clear_error,
             presentation::commands::toggle_dictation,
             presentation::commands::cancel_dictation,
             presentation::commands::get_app_version,
+            presentation::commands::check_for_updates,
             presentation::commands::take_pending_tab,
             presentation::commands::exit_app,
+            presentation::commands::open_external_url,
         ])
         .build(tauri::generate_context!())
         .expect("Fallo al construir la aplicación Tauri j5-dict");
 
     // Mantener el daemon vivo en la bandeja del sistema aunque el usuario cierre la ventana de Ajustes
-    app.run(|_app_handle, event| {
-        if let RunEvent::ExitRequested { api, code, .. } = event {
+    app.run(|_app_handle, event| match event {
+        RunEvent::ExitRequested { api, code, .. } => {
             // Solo bloquear el cierre automático por "última ventana cerrada" (code == None);
             // cuando el usuario pulsa "Salir de j5-dict" en el tray (app.exit(0)), code es Some(0).
             if code.is_none() {
                 api.prevent_exit();
             }
         }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => {
+            open_settings_window(_app_handle);
+        }
+        _ => {}
     });
 }

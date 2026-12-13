@@ -45,8 +45,10 @@ pub struct TauriUiEventAdapter {
 
 impl TauriUiEventAdapter {
     pub fn new(app_handle: AppHandle, initial_theme: ThemePreference) -> Self {
-        let mut snap = DictationSnapshot::default();
-        snap.theme = initial_theme;
+        let snap = DictationSnapshot {
+            theme: initial_theme,
+            ..Default::default()
+        };
         Self {
             app_handle,
             snapshot: Mutex::new(snap),
@@ -87,6 +89,36 @@ impl TauriUiEventAdapter {
         let _ = self
             .app_handle
             .emit(UI_EVENT_CHANNEL, &DictationUiEvent::ThemeChanged { theme });
+    }
+
+    pub fn clear_error(&self) {
+        let cleared_snap = if let Ok(mut s) = self.snapshot.lock() {
+            if s.phase != DictationPhase::Error {
+                return;
+            }
+            s.phase = DictationPhase::Idle;
+            s.message = "j5-dict listo".into();
+            s.clone()
+        } else {
+            return;
+        };
+
+        update_tray_visual(
+            &self.app_handle,
+            DictationPhase::Idle,
+            "j5-dict — Listo para dictar",
+        );
+        hide_overlay(&self.app_handle);
+        let _ = self.app_handle.emit(
+            UI_EVENT_CHANNEL,
+            &DictationUiEvent::PhaseChanged {
+                phase: DictationPhase::Idle,
+                mode: cleared_snap.mode,
+                profile_name: cleared_snap.profile_name,
+                target_exe: cleared_snap.target_exe,
+                message: cleared_snap.message,
+            },
+        );
     }
 
     pub fn preview_overlay(&self) {

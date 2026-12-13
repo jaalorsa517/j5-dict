@@ -225,8 +225,10 @@ async fn live_omlx_lan_adapter_roundtrip() {
     let wav_bytes = std::fs::read(&wav_path).expect("WAV de prueba");
 
     let adapter = OmlxLanAdapter::new().unwrap();
-    let mut settings = LanConnectionSettings::default();
-    settings.base_url = "http://127.0.0.1:8000/v1".into();
+    let settings = LanConnectionSettings {
+        base_url: "http://127.0.0.1:8000/v1".into(),
+        ..Default::default()
+    };
 
     let health = adapter
         .probe_server(&settings, Some(&api_key))

@@ -187,17 +187,14 @@ pub struct LanConnectionSettings {
 
 impl Default for LanConnectionSettings {
     fn default() -> Self {
-        #[cfg(target_os = "linux")]
-        let (hotkey_fast, push_to_talk) = ("Ctrl+Alt+Space".into(), false);
-        #[cfg(not(target_os = "linux"))]
-        let (hotkey_fast, push_to_talk) = ("Alt+Space".into(), true);
+        let push_to_talk = !cfg!(target_os = "linux");
 
         Self {
             base_url: "https://api.openai.com/v1".into(),
             stt_model: "whisper-1".into(),
             llm_model: "gpt-4o-mini".into(),
             language: "es".into(),
-            hotkey_fast,
+            hotkey_fast: "Alt+Shift+D".into(),
             hotkey_ai: String::new(),
             push_to_talk,
             vad_threshold: 0.45,

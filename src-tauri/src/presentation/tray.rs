@@ -11,6 +11,7 @@ const TRAY_ID: &str = "j5-dict-tray";
 const TRAY_IDLE_PNG: &[u8] = include_bytes!("../../icons/tray_idle.png");
 const TRAY_RECORDING_PNG: &[u8] = include_bytes!("../../icons/tray_recording.png");
 const TRAY_PROCESSING_PNG: &[u8] = include_bytes!("../../icons/tray_processing.png");
+const TRAY_ERROR_PNG: &[u8] = include_bytes!("../../icons/tray_error.png");
 
 pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle_dictation = MenuItem::with_id(
@@ -112,7 +113,8 @@ pub fn update_tray_visual(app: &AppHandle, phase: DictationPhase, tooltip: &str)
         DictationPhase::Transcribing | DictationPhase::Refining | DictationPhase::Injecting => {
             TRAY_PROCESSING_PNG
         }
-        DictationPhase::Idle | DictationPhase::Error => TRAY_IDLE_PNG,
+        DictationPhase::Error => TRAY_ERROR_PNG,
+        DictationPhase::Idle => TRAY_IDLE_PNG,
     };
 
     if let Ok(icon) = Image::from_bytes(icon_bytes) {

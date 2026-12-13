@@ -84,6 +84,11 @@ pub fn preview_overlay(container: State<'_, AppContainer>) {
 }
 
 #[tauri::command]
+pub fn clear_error(container: State<'_, AppContainer>) {
+    container.ui_events.clear_error();
+}
+
+#[tauri::command]
 pub async fn test_lan_connection(
     container: State<'_, AppContainer>,
     req: TestConnectionRequest,
@@ -235,7 +240,164 @@ pub fn take_pending_tab(container: State<'_, AppContainer>) -> Option<String> {
     container.ui_events.take_pending_tab()
 }
 
+#[derive(Debug, Serialize)]
+pub struct UpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub update_available: bool,
+    pub release_url: String,
+    pub message: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GithubLatestRelease {
+    tag_name: String,
+    html_url: Option<String>,
+}
+
+const GITHUB_LATEST_RELEASE_API: &str =
+    "https://api.github.com/repos/jaalorsa517/j5-dict/releases/latest";
+const GITHUB_RELEASES_PAGE: &str = "https://github.com/jaalorsa517/j5-dict/releases";
+const GITHUB_REPO_PREFIX: &str = "https://github.com/jaalorsa517/j5-dict/";
+
+fn parse_semver(raw: &str) -> Option<((u64, u64, u64), bool)> {
+    let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+    let (core, is_prerelease) = match trimmed.split_once('-') {
+        Some((c, _)) => (c, true),
+        None => (trimmed, false),
+    };
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    Some(((major, minor, patch), is_prerelease))
+}
+
+fn is_newer_version(current: &str, latest: &str) -> bool {
+    match (parse_semver(current), parse_semver(latest)) {
+        (Some((cur_ver, cur_pre)), Some((lat_ver, lat_pre))) => {
+            if lat_ver != cur_ver {
+                lat_ver > cur_ver
+            } else {
+                // Una versión estable (1.0.0) es más nueva que una prerelease (1.0.0-beta)
+                cur_pre && !lat_pre
+            }
+        }
+        _ => false,
+    }
+}
+
+#[tauri::command]
+pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
+    let current_version = env!("CARGO_PKG_VERSION").to_string();
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .map_err(|e| format!("No se pudo inicializar el cliente HTTP: {e}"))?;
+
+    let response = client
+        .get(GITHUB_LATEST_RELEASE_API)
+        .header(
+            reqwest::header::USER_AGENT,
+            format!("j5-dict/{current_version}"),
+        )
+        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo conectar con GitHub: {e}"))?;
+
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(UpdateCheckResult {
+            current_version,
+            latest_version: None,
+            update_available: false,
+            release_url: GITHUB_RELEASES_PAGE.to_string(),
+            message: "Aún no hay versiones publicadas en GitHub Releases.".to_string(),
+        });
+    }
+
+    if !response.status().is_success() {
+        return Err(format!(
+            "GitHub respondió con estado HTTP {}. Intenta de nuevo más tarde.",
+            response.status().as_u16()
+        ));
+    }
+
+    let release: GithubLatestRelease = response
+        .json()
+        .await
+        .map_err(|e| format!("No se pudo leer la respuesta de GitHub: {e}"))?;
+
+    let latest_clean = release
+        .tag_name
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .to_string();
+
+    let release_url = release
+        .html_url
+        .filter(|u| u.starts_with(GITHUB_REPO_PREFIX))
+        .unwrap_or_else(|| GITHUB_RELEASES_PAGE.to_string());
+
+    let update_available = is_newer_version(&current_version, &latest_clean);
+    let message = if update_available {
+        format!("Hay una nueva versión disponible: v{latest_clean} (tienes v{current_version}).")
+    } else {
+        format!("Tienes la última versión instalada (v{current_version}).")
+    };
+
+    Ok(UpdateCheckResult {
+        current_version,
+        latest_version: Some(latest_clean),
+        update_available,
+        release_url,
+        message,
+    })
+}
+
 #[tauri::command]
 pub fn exit_app(app: tauri::AppHandle) {
     app.exit(0);
+}
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Solo se permiten URLs https:// válidas".to_string());
+    }
+
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&url).spawn();
+
+    #[cfg(target_os = "linux")]
+    let status = std::process::Command::new("xdg-open").arg(&url).spawn();
+
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", &url])
+        .spawn();
+
+    status
+        .map(|_| ())
+        .map_err(|e| format!("No se pudo abrir el enlace externo: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_newer_version;
+
+    #[test]
+    fn semver_comparison_detects_newer_versions() {
+        assert!(is_newer_version("1.0.0", "1.0.1"));
+        assert!(is_newer_version("1.0.0", "v1.1.0"));
+        assert!(is_newer_version("1.0.0", "2.0.0"));
+        assert!(is_newer_version("1.0.0-beta.1", "1.0.0"));
+
+        assert!(!is_newer_version("1.0.0", "1.0.0"));
+        assert!(!is_newer_version("1.0.0", "v1.0.0"));
+        assert!(!is_newer_version("1.2.0", "1.1.9"));
+        assert!(!is_newer_version("1.0.0", "1.0.0-rc.1"));
+        assert!(!is_newer_version("1.0.0", "invalid"));
+    }
 }

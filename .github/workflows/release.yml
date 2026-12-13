@@ -80,12 +80,28 @@ jobs:
           releaseBody: |
             ## j5-dict v__VERSION__
 
-            Descarga el instalador o paquete correspondiente a tu sistema operativo en la sección **Assets** de este release:
-            - **Windows (x64):** `.msi` / `-setup.exe`
-            - **Linux (x86_64):** `.AppImage` (Manjaro/Arch y universales), `.deb`, `.rpm`
-            - **macOS (Apple Silicon & Intel):** `.dmg`
+            Dictado por voz potenciado por IA para tu computadora. Hablas, la IA escribe. Tú eliges qué IA usar.
 
-            ¿Encontraste un problema? Repórtalo en [Issues](https://github.com/jaalorsa517/j5-dict/issues).
+            ### Descarga e instalación
+
+            Descarga el archivo correspondiente a tu sistema operativo en la sección **Assets** más abajo:
+
+            - **Windows (x64):** `.msi` o `-setup.exe` (doble clic para instalar)
+            - **macOS:** `.dmg` (`aarch64` para Apple Silicon M1/M2/M3/M4 o `x64` para Intel)
+            - **Linux (x86_64):** `.AppImage` (universal), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE)
+
+            > Consulta la guía rápida de configuración y uso en el [README del proyecto](https://github.com/jaalorsa517/j5-dict#readme).
+
+            ### Soporte
+
+            ¿Encontraste un problema o tienes una sugerencia?
+            - Repórtalo o compártelo en [GitHub Issues](https://github.com/jaalorsa517/j5-dict/issues).
+
+            ### Apoya el proyecto
+
+            **j5-dict** es software libre y gratuito (licencia MIT). Si te resulta útil, considera apoyar su desarrollo con una donación:
+
+            [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?style=for-the-badge&logo=paypal)](https://paypal.me/jaalorsa)
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

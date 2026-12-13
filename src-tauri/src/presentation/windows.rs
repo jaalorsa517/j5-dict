@@ -43,6 +43,7 @@ pub fn ensure_overlay_window(app: &AppHandle) {
 
     if let Ok(window) = builder.build() {
         position_overlay_bottom_center(app, &window);
+        #[cfg(not(target_os = "linux"))]
         configure_overlay_window(&window);
     }
 }
@@ -75,8 +76,8 @@ pub fn show_overlay(app: &AppHandle) {
         ensure_overlay_window(&handle);
         if let Some(win) = handle.get_webview_window(OVERLAY_WINDOW_LABEL) {
             position_overlay_bottom_center(&handle, &win);
-            configure_overlay_window(&win);
             let _ = win.show();
+            configure_overlay_window(&win);
             let _ = win.set_always_on_top(true);
         }
     });
@@ -92,30 +93,55 @@ pub fn hide_overlay(app: &AppHandle) {
 }
 
 pub fn open_settings_window(app: &AppHandle) {
-    if let Some(existing) = app.get_webview_window(SETTINGS_WINDOW_LABEL) {
-        let _ = existing.show();
-        let _ = existing.unminimize();
-        let _ = existing.set_focus();
-        return;
-    }
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(existing) = handle.get_webview_window(SETTINGS_WINDOW_LABEL) {
+            #[cfg(target_os = "macos")]
+            let _ = handle.show();
+            let _ = existing.unminimize();
+            let _ = existing.show();
+            let _ = existing.set_focus();
+            return;
+        }
 
-    let builder = WebviewWindowBuilder::new(
-        app,
-        SETTINGS_WINDOW_LABEL,
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("j5-dict — Configuración & Vocabulario IA")
-    .inner_size(1000.0, 720.0)
-    .min_inner_size(840.0, 600.0)
-    .center()
-    .visible(true)
-    .focused(true);
+        let builder = WebviewWindowBuilder::new(
+            &handle,
+            SETTINGS_WINDOW_LABEL,
+            WebviewUrl::App("index.html".into()),
+        )
+        .title("j5-dict — Configuración & Vocabulario IA")
+        .inner_size(1000.0, 720.0)
+        .min_inner_size(840.0, 600.0)
+        .center()
+        .visible(true)
+        .focused(true);
 
-    if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../../icons/128x128.png")) {
-        let _ = builder.icon(icon).and_then(|b| b.build());
-    } else {
-        let _ = builder.build();
-    }
+        let built = if let Ok(icon) =
+            tauri::image::Image::from_bytes(include_bytes!("../../icons/128x128.png"))
+        {
+            builder.icon(icon).and_then(|b| b.build())
+        } else {
+            builder.build()
+        };
+
+        match built {
+            Ok(win) => {
+                let win_clone = win.clone();
+                win.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        // Ocultar en lugar de destruir para poder reabrirla al instante desde tray/Dock
+                        api.prevent_close();
+                        let _ = win_clone.hide();
+                    }
+                });
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Err(err) => {
+                log::error!("[j5-dict] No se pudo crear la ventana de ajustes: {err}");
+            }
+        }
+    });
 }
 
 /// En Linux (especialmente Wayland en KDE Plasma y GNOME), el compositor obtiene el icono
