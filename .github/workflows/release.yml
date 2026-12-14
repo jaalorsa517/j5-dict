@@ -119,6 +119,7 @@ jobs:
 
           Set-Content -Path $signingConfig -Value $config -Encoding UTF8
           "TAURI_SIGNING_CONFIG=$signingConfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "TAURI_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Build Tauri App (macOS/Linux)
         if: matrix.platform != 'windows-latest'
@@ -128,6 +129,30 @@ jobs:
         if: matrix.platform == 'windows-latest'
         shell: pwsh
         run: pnpm tauri build --config "$env:TAURI_SIGNING_CONFIG"
+
+      - name: Sign Standalone Executable for Portable Package (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $exePath = "src-tauri/target/release/j5-dict.exe"
+          $sig = Get-AuthenticodeSignature -FilePath $exePath
+          if ($null -eq $sig.SignerCertificate -or $sig.Status -eq 'NotSigned' -or $sig.Status -eq 'HashMismatch') {
+            $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+            if (-not $signtool) {
+              Write-Error "signtool.exe not found in Windows Kits."
+              exit 1
+            }
+            Write-Host "Signing $exePath with $($signtool.FullName)..."
+            & $signtool.FullName sign /fd sha256 /sha1 $env:TAURI_CERT_THUMBPRINT /tr http://timestamp.digicert.com /td sha256 $exePath
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "signtool.exe failed with exit code $LASTEXITCODE"
+              exit 1
+            }
+          } else {
+            Write-Host "$exePath is already signed (Status=$($sig.Status))."
+          }
 
       - name: Verify Windows Code Signatures (Executable, MSI & Setup)
         if: matrix.platform == 'windows-latest'
@@ -155,13 +180,17 @@ jobs:
           $files += $msis
           $files += $setups
 
+          $failed = $false
           foreach ($file in $files) {
             $sig = Get-AuthenticodeSignature -FilePath $file.FullName
             Write-Host "$($file.Name): Status=$($sig.Status), Subject=$($sig.SignerCertificate.Subject)"
             if ($null -eq $sig.SignerCertificate -or $sig.Status -eq 'NotSigned' -or $sig.Status -eq 'HashMismatch') {
               Write-Error "Binary signature invalid or missing: $($file.Name)"
-              exit 1
+              $failed = $true
             }
+          }
+          if ($failed) {
+            exit 1
           }
 
       - name: Package Windows Portable ZIP and Collect Artifacts
