@@ -35,6 +35,7 @@ Funciona con **cualquier proveedor de IA compatible con la API estándar de Open
    - **Windows:**
      - **Instalador:** descarga `.msi` o `-setup.exe` y haz doble clic para instalar.
      - **Versión portátil (sin instalación):** descarga `j5-dict_*_x64-portable.zip`, descomprímelo en cualquier carpeta y ejecuta `j5-dict.exe`. No requiere permisos de administrador y guarda tu configuración, diccionario e historial en una carpeta `data/` junto al ejecutable (mientras mantengas el archivo `portable.flag`).
+     - *(Opcional)* Los ejecutables e instaladores de Windows están firmados con un certificado autofirmado; consulta la sección [Firma de Código (Code Signing)](#firma-de-código-code-signing) para instalar `jaalorsa-public.cer` y evitar advertencias de Windows SmartScreen.
    - **macOS:** descarga el `.dmg` correspondiente a tu Mac (`aarch64` para chips Apple M1/M2/M3/M4, o `x64` para Intel), ábrelo y arrastra **j5-dict** a *Aplicaciones*.
    - **Linux:** descarga `.AppImage` (funciona en la mayoría de distribuciones), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE).
 
@@ -87,6 +88,44 @@ Puedes elegir tu modo favorito (o asignar uno distinto para cada aplicación):
 - **Mis Palabras (Diccionario Personal):** agrega nombres propios, marcas, siglas o términos que la IA suele escribir mal. También puedes enseñarle nuevas palabras en 1 clic desde **Historial & Aprendizaje**.
 - **Perfiles por App:** configura automáticamente el estilo de escritura y vocabulario según la aplicación que estés usando (por ejemplo, más formal en tu correo o más técnico en tu editor).
 - **Manual integrado:** dentro de la app encontrarás la pestaña **Manual de Uso** con consejos prácticos en cualquier momento.
+
+---
+
+## Firma de Código (Code Signing)
+
+Para garantizar la integridad de los binarios distribuidos en Windows (`.msi`, `-setup.exe` y el ejecutable `j5-dict.exe` de la versión portátil), **j5-dict** firma sus binarios con un certificado autofirmado.
+
+> ⚠️ **Seguridad:** Descarga `jaalorsa-public.cer` **únicamente** desde la sección oficial de [Releases](https://github.com/jaalorsa517/j5-dict/releases) del repositorio. Nunca instales certificados raíz de fuentes no verificadas.
+
+### Instalación del Certificado en Windows
+
+#### Opción 1: Asistente Gráfico (GUI)
+1. Descarga el archivo `jaalorsa-public.cer` desde la sección de **Releases** en GitHub.
+2. Haz doble clic sobre `jaalorsa-public.cer` y pulsa **Instalar certificado...**.
+3. En *Ubicación del almacén*, selecciona **Usuario actual** (o *Equipo local* si requieres aplicarlo a todos los usuarios con permisos de administrador) y pulsa **Siguiente**.
+4. Selecciona **Colocar todos los certificados en el siguiente almacén** (*Place all certificates in the following store*) y haz clic en **Examinar...**.
+5. Elige **Entidades de certificación raíz de confianza** (*Trusted Root Certification Authorities*) y pulsa **Aceptar** → **Siguiente** → **Finalizar**.
+6. Acepta la advertencia de seguridad de Windows haciendo clic en **Sí** para confirmar la instalación.
+
+#### Opción 2: PowerShell
+```powershell
+Import-Certificate -FilePath ".\jaalorsa-public.cer" -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+#### Verificación
+Haz clic derecho sobre el `.exe` o `.msi` descargado → **Propiedades** → pestaña **Firmas digitales** → selecciona el firmante (`jaalorsa`) → **Detalles**. Debe indicar *"Esta firma digital es correcta"*.
+
+### Para Desarrolladores (GitHub Actions)
+Los binarios e instaladores de Windows (`.exe`, `-setup.exe` y `.msi`) se firman automáticamente en GitHub Actions mediante el bundler de **Tauri** (`signtool.exe`) importando el certificado en el almacén temporal del runner a partir de los secretos del entorno `production`. **Nunca subas archivos `.pfx` ni `.key` al repositorio.**
+
+1. Convierte tu `.pfx` local a Base64 en una sola línea:
+   ```bash
+   base64 -w 0 certs/jaalorsa-codesign.pfx
+   ```
+2. Configura los siguientes **Environment Secrets** en el entorno `production` de GitHub (*Settings → Environments → `production` → Environment secrets*):
+   - `JAALORSA_PFX`: contenido Base64 del archivo `.pfx`.
+   - `JAALORSA_PFX_PASSWORD`: contraseña del archivo `.pfx`.
+3. Solo el certificado público `certs/jaalorsa-public.cer` se versiona en el repositorio y se adjunta automáticamente en cada Release.
 
 ---
 

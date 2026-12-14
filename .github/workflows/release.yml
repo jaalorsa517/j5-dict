@@ -10,25 +10,29 @@ permissions:
   contents: write
 
 jobs:
-  publish-tauri:
+  build:
+    runs-on: ${{ matrix.platform }}
+    environment: production
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: macos-latest
+            artifact-name: macos-aarch64
             args: "--target aarch64-apple-darwin"
             rust-target: aarch64-apple-darwin
           - platform: macos-latest
+            artifact-name: macos-x86_64
             args: "--target x86_64-apple-darwin"
             rust-target: x86_64-apple-darwin
           - platform: ubuntu-22.04
+            artifact-name: linux-x64
             args: ""
             rust-target: ""
           - platform: windows-latest
+            artifact-name: windows-x64
             args: ""
             rust-target: ""
-
-    runs-on: ${{ matrix.platform }}
 
     steps:
       - name: Checkout repository
@@ -43,6 +47,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: 'pnpm'
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -70,52 +75,106 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install
 
-      - name: Build and publish GitHub Release
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: v__VERSION__
-          releaseName: "j5-dict v__VERSION__"
-          releaseBody: |
-            ## j5-dict v__VERSION__
-
-            Dictado por voz potenciado por IA para tu computadora. Hablas, la IA escribe. Tú eliges qué IA usar.
-
-            ### Descarga e instalación
-
-            Descarga el archivo correspondiente a tu sistema operativo en la sección **Assets** más abajo:
-
-            - **Windows (x64):** `.msi`, `-setup.exe` (instalador) o `-portable.zip` (portátil, sin instalación)
-            - **macOS:** `.dmg` (`aarch64` para Apple Silicon M1/M2/M3/M4 o `x64` para Intel)
-            - **Linux (x86_64):** `.AppImage` (universal), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE)
-
-            > Consulta la guía rápida de configuración y uso en el [README del proyecto](https://github.com/jaalorsa517/j5-dict#readme).
-
-            ### Soporte
-
-            ¿Encontraste un problema o tienes una sugerencia?
-            - Repórtalo o compártelo en [GitHub Issues](https://github.com/jaalorsa517/j5-dict/issues).
-
-            ### Apoya el proyecto
-
-            **j5-dict** es software libre y gratuito (licencia MIT). Si te resulta útil, considera apoyar su desarrollo con una donación:
-
-            [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?style=for-the-badge&logo=paypal)](https://paypal.me/jaalorsa)
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
-
-      - name: Package and upload Windows Portable ZIP
+      - name: Prepare Windows Code Signing
         if: matrix.platform == 'windows-latest'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JAALORSA_PFX: ${{ secrets.JAALORSA_PFX }}
+          JAALORSA_PFX_PASSWORD: ${{ secrets.JAALORSA_PFX_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:JAALORSA_PFX) -or [string]::IsNullOrWhiteSpace($env:JAALORSA_PFX_PASSWORD)) {
+            Write-Error "Missing JAALORSA_PFX or JAALORSA_PFX_PASSWORD secret in 'production' environment."
+            exit 1
+          }
+
+          $pfxPath = Join-Path $env:RUNNER_TEMP "jaalorsa.pfx"
+          $pfxBytes = [System.Convert]::FromBase64String(($env:JAALORSA_PFX -replace '\s', ''))
+          [System.IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+
+          try {
+            $securePwd = ConvertTo-SecureString -String $env:JAALORSA_PFX_PASSWORD -Force -AsPlainText
+            $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $securePwd
+          } finally {
+            if (Test-Path $pfxPath) {
+              Remove-Item -Path $pfxPath -Force
+            }
+          }
+
+          if (-not $cert -or -not $cert.Thumbprint) {
+            Write-Error "Failed to import code signing certificate into Cert:\CurrentUser\My."
+            exit 1
+          }
+
+          $signingConfig = Join-Path $env:RUNNER_TEMP "tauri-signing.json"
+          $config = @{
+            bundle = @{
+              windows = @{
+                certificateThumbprint = $cert.Thumbprint
+                digestAlgorithm = "sha256"
+                timestampUrl = "http://timestamp.digicert.com"
+                tsp = $true
+              }
+            }
+          } | ConvertTo-Json -Depth 4
+
+          Set-Content -Path $signingConfig -Value $config -Encoding UTF8
+          "TAURI_SIGNING_CONFIG=$signingConfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build Tauri App (macOS/Linux)
+        if: matrix.platform != 'windows-latest'
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Build and Sign Tauri App (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: pnpm tauri build --config "$env:TAURI_SIGNING_CONFIG"
+
+      - name: Verify Windows Code Signatures (Executable, MSI & Setup)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $files = @()
+          $exe = Get-Item -Path "src-tauri/target/release/j5-dict.exe" -ErrorAction SilentlyContinue
+          $msis = @(Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue)
+          $setups = @(Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" -ErrorAction SilentlyContinue)
+
+          if (-not $exe) {
+            Write-Error "Expected j5-dict.exe not found."
+            exit 1
+          }
+          if ($msis.Count -lt 1) {
+            Write-Error "Expected at least one .msi installer, found 0."
+            exit 1
+          }
+          if ($setups.Count -lt 1) {
+            Write-Error "Expected at least one -setup.exe installer, found 0."
+            exit 1
+          }
+
+          $files += $exe
+          $files += $msis
+          $files += $setups
+
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            Write-Host "$($file.Name): Status=$($sig.Status), Subject=$($sig.SignerCertificate.Subject)"
+            if ($null -eq $sig.SignerCertificate -or $sig.Status -eq 'NotSigned' -or $sig.Status -eq 'HashMismatch') {
+              Write-Error "Binary signature invalid or missing: $($file.Name)"
+              exit 1
+            }
+          }
+
+      - name: Package Windows Portable ZIP and Collect Artifacts
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
         run: |
           $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $tag = "v$version"
           $portableDir = "portable-win"
           $zipName = "j5-dict_${version}_x64-portable.zip"
+
+          New-Item -ItemType Directory -Force -Path "release-artifacts" | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/msi/*.msi" "release-artifacts/"
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe" "release-artifacts/"
 
           New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
           Copy-Item "src-tauri/target/release/j5-dict.exe" "$portableDir/j5-dict.exe"
@@ -133,5 +192,85 @@ jobs:
           )
           Set-Content -Path "$portableDir/LEEME.txt" -Value ($readmeLines -join "`r`n") -Encoding UTF8
 
-          Compress-Archive -Path "$portableDir/*" -DestinationPath $zipName -Force
-          gh release upload "$tag" "$zipName" --clobber
+          Compress-Archive -Path "$portableDir/*" -DestinationPath "release-artifacts/$zipName" -Force
+
+      - name: Collect Artifacts (macOS)
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          cp src-tauri/target/${{ matrix.rust-target }}/release/bundle/dmg/*.dmg release-artifacts/
+
+      - name: Collect Artifacts (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          cp src-tauri/target/release/bundle/appimage/*.AppImage release-artifacts/
+          cp src-tauri/target/release/bundle/deb/*.deb release-artifacts/
+          cp src-tauri/target/release/bundle/rpm/*.rpm release-artifacts/
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.artifact-name }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-releases
+          merge-multiple: true
+
+      - name: Read Version
+        id: meta
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: "j5-dict v${{ steps.meta.outputs.version }}"
+          body: |
+            ## j5-dict v${{ steps.meta.outputs.version }}
+
+            Dictado por voz potenciado por IA para tu computadora. Hablas, la IA escribe. Tú eliges qué IA usar.
+
+            ### Descarga e instalación
+
+            Descarga el archivo correspondiente a tu sistema operativo en la sección **Assets** más abajo:
+
+            - **Windows (x64):** `.msi`, `-setup.exe` (instalador) o `-portable.zip` (portátil, sin instalación). Los binarios están firmados con `jaalorsa-public.cer` (consulta la sección *Firma de Código* en el README para instalar el certificado).
+            - **macOS:** `.dmg` (`aarch64` para Apple Silicon M1/M2/M3/M4 o `x64` para Intel)
+            - **Linux (x86_64):** `.AppImage` (universal), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora/openSUSE)
+
+            > Consulta la guía rápida de configuración y uso en el [README del proyecto](https://github.com/jaalorsa517/j5-dict#readme).
+
+            ### Soporte
+
+            ¿Encontraste un problema o tienes una sugerencia?
+            - Repórtalo o compártelo en [GitHub Issues](https://github.com/jaalorsa517/j5-dict/issues).
+
+            ### Apoya el proyecto
+
+            **j5-dict** es software libre y gratuito (licencia MIT). Si te resulta útil, considera apoyar su desarrollo con una donación:
+
+            [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?style=for-the-badge&logo=paypal)](https://paypal.me/jaalorsa)
+          files: |
+            all-releases/*
+            certs/jaalorsa-public.cer
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
